@@ -42,7 +42,7 @@ const RANK = { exact: 0, cross: 1, near: 2 };
 // Desfaz trocas letra/número quando a leitura só assim é uma matrícula portuguesa
 // (1GNR00 é 16-NR-00 mal lida, não uma matrícula com "GNR").
 const MASKS = ['LLDDDD', 'DDDDLL', 'DDLLDD', 'LLDDLL'];
-function repair(text) {
+export function repair(text) {
   if (text.length !== 6 || isValidPT(text)) return text;
   let best = text, fewest = 3;
   for (const mask of MASKS) {
@@ -97,6 +97,50 @@ function findFull(text, probs, targets) {
     }
   }
   return best;
+}
+
+function distance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] !== b[j - 1]));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// Lista das matrículas que vão sendo lidas. O mesmo carro é lido muitas vezes, e as
+// primeiras leituras, ao longe, trazem erros: juntam-se numa só linha, com o texto
+// que tiver mais votos.
+export class ReadLog {
+  constructor({ joinMs = 2500, repeatMs = 60000, max = 200 } = {}) {
+    Object.assign(this, { joinMs, repeatMs, max });
+    this.entries = []; // da mais antiga para a mais recente
+  }
+
+  // `now` tem de ser igual para todas as leituras da mesma imagem.
+  // Devolve a entrada se já houver confiança para a mostrar; senão, null.
+  add(raw, probs, now, listed = false) {
+    const text = repair(raw), valid = isValidPT(text);
+    if (text.length < 4 && !listed) return null;
+    const conf = probs.reduce((a, b) => a + b, 0) / probs.length;
+    let e = this.entries.findLast(x => x.text === text && now - x.last < this.repeatMs) ||
+      // Duas matrículas parecidas na mesma imagem são dois carros.
+      this.entries.findLast(x => x.last !== now && now - x.last < this.joinMs && distance(x.text, text) <= 2);
+    if (!e) {
+      this.entries.push(e = { text, votes: new Map(), last: now, shown: false, listed: false });
+      if (this.entries.length > this.max) this.entries.shift();
+    }
+    e.last = now;
+    e.listed ||= listed;
+    const v = e.votes.get(text) || { n: 0, score: 0 };
+    v.n++; v.score += conf * (valid ? 2 : 1);
+    e.votes.set(text, v);
+    for (const [t, x] of e.votes) if (x.score > e.votes.get(e.text).score) e.text = t;
+    // Um texto que não é uma matrícula portuguesa pode ser um letreiro: exige mais leituras.
+    e.shown ||= listed || (valid ? v.n >= 2 || conf >= 0.95 : v.n >= 3);
+    return e.shown ? e : null;
+  }
 }
 
 // Junta leituras de imagens sucessivas e decide quando alertar.

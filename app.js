@@ -1,4 +1,4 @@
-import { normalize, isValidPT, isPartial, pretty, findMatch, Tracker } from './match.js';
+import { normalize, isValidPT, isPartial, pretty, findMatch, Tracker, ReadLog } from './match.js';
 
 const label = plate => (isPartial(plate) ? `Contém ${plate}` : pretty(plate));
 
@@ -29,6 +29,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   for (const p of ['cam', 'list', 'settings']) $(p).hidden = p !== b.dataset.page;
   document.querySelectorAll('nav button').forEach(x => x.toggleAttribute('aria-current', false));
   b.setAttribute('aria-current', 'page');
+  scrollReads();
 });
 
 // ---------- Lista ----------
@@ -279,7 +280,7 @@ async function start() {
     await keepAwake();
     running = true;
     tracker = new Tracker({ immediate: cfg.immediate, cooldownMs: cfg.cooldown * 1000 });
-    $('start').hidden = true; $('hud').hidden = false;
+    $('start').hidden = true; $('hud').hidden = $('reads').hidden = false;
     loop(++session);
   } catch (e) {
     console.error(e);
@@ -293,7 +294,7 @@ function stop() {
   stream?.getTracks().forEach(t => t.stop());
   stream = null; video.srcObject = null;
   wakeLock?.release(); wakeLock = null;
-  $('start').hidden = false; $('hud').hidden = true;
+  $('start').hidden = false; $('hud').hidden = true; $('reads').hidden = !rows.size;
   $('status').textContent = 'Parado.';
 }
 $('go').onclick = start;
@@ -321,11 +322,34 @@ async function loop(mine) {
     await pause(0);
   }
 }
+
+// ---------- Matrículas lidas (só em memória: desaparecem ao fechar a app) ----------
+const log = new ReadLog(), rows = new Map(); // entrada -> linha no ecrã
+let touchedAt = -Infinity;
+for (const ev of ['pointerdown', 'touchmove', 'wheel', 'keydown'])
+  $('reads').addEventListener(ev, () => { touchedAt = performance.now(); }, { passive: true });
+function scrollReads() {
+  // Quem está a ver as anteriores não é arrastado para o fim.
+  if (performance.now() - touchedAt > 8000) $('reads').scrollTop = $('reads').scrollHeight;
+}
+function showRead(entry) {
+  const li = rows.get(entry) || document.createElement('li'), text = pretty(entry.text);
+  if (li.textContent !== text) li.textContent = text;
+  li.classList.toggle('listed', entry.listed);
+  if (rows.has(entry)) return;
+  rows.set(entry, li);
+  $('reads').append(li);
+  for (const [e, old] of rows) if (!log.entries.includes(e)) { old.remove(); rows.delete(e); }
+  scrollReads();
+}
+
 function handleReads(reads) {
   const targets = plates.map(p => p.plate), now = performance.now();
   for (const r of reads) {
     r.match = findMatch(r.text, r.probs, targets);
     const kind = r.match && tracker.add(r.match, now);
+    const entry = log.add(r.text, r.probs, now, !!r.match && (!!kind || r.match.level !== 'near'));
+    if (entry) showRead(entry);
     if (!kind) continue;
     const { plate } = r.match;
     showAlert(plate, kind, plates.find(p => p.plate === plate)?.note, r.match.read);

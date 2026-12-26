@@ -9,6 +9,8 @@ PWA que lê matrículas portuguesas com a câmara do telemóvel e avisa quando u
 3. Adiciona as matrículas no separador **Lista**.
 4. Põe o telemóvel na horizontal, toca em **Iniciar** e autoriza a câmara.
 
+À esquerda da câmara aparecem as matrículas que a app vai lendo (a vermelho, as que estão na tua lista). Não ficam guardadas: desaparecem ao fechar a app.
+
 Mantém a app aberta: o iOS desliga a câmara quando a app sai do ecrã. Não mexas no telemóvel a conduzir.
 
 ## Ficheiros

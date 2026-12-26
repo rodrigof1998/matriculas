@@ -27,6 +27,11 @@
   button:disabled { opacity:.5; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   #cam { position:absolute; inset:0; background:#000; }
+  #reads { position:absolute; left:0; top:0; bottom:0; width:124px; margin:0; overflow-y:auto; overscroll-behavior:contain; background:var(--bg); border-right:1px solid var(--line); }
+  #reads:not([hidden]) + #view { left:124px; }
+  #reads li { display:block; padding:6px 4px; text-align:center; font-size:17px; font-weight:700; letter-spacing:.02em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  #reads li.listed { background:var(--alert); color:#fff; }
+  #view { position:absolute; inset:0; }
   #video,#overlay { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   #overlay { pointer-events:none; }
   #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; background:var(--bg); }
@@ -59,6 +64,8 @@
 <body>
 <main>
   <section id="cam">
+    <ul id="reads" tabindex="0" aria-label="Matrículas lidas" hidden></ul>
+    <div id="view">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay"></canvas>
     <div id="hud" hidden><span id="stats">A iniciar…</span><button id="stop">Parar</button></div>
@@ -66,6 +73,7 @@
       <button class="primary" id="go">Iniciar</button>
       <p id="status">Põe o telemóvel na horizontal, com a câmara traseira virada para a estrada. Inicia antes de arrancar.</p>
       <p id="count"></p>
+    </div>
     </div>
   </section>
 
@@ -110,7 +118,7 @@
     <p id="photoOut" class="dim" role="status"></p>
     <canvas id="photo" hidden></canvas>
     <h3>Privacidade</h3>
-    <p class="dim">O vídeo é analisado neste telemóvel e nunca é gravado nem enviado. As matrículas fora da lista são descartadas de imediato.</p>
+    <p class="dim">O vídeo é analisado neste telemóvel e nunca é gravado nem enviado. As matrículas que não estão na tua lista aparecem ao lado da câmara, mas não ficam guardadas: desaparecem quando fechas a app.</p>
   </section>
 </main>
 <nav>
