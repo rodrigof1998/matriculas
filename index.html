@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Matrículas">
+<meta name="theme-color" content="#0d1117">
+<meta name="robots" content="noindex">
+<title>Matrículas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<style>
+  :root { --bg:#0d1117; --panel:#161c25; --line:#2b3441; --text:#eef2f7; --dim:#9aa7b8; --accent:#4c9bff; --ok:#3ecf8e; --alert:#e5262b; --warn:#f0a020; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
+  body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); overflow:hidden; }
+  main { flex:1; min-height:0; position:relative; }
+  nav { display:flex; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; border:0; border-radius:0; color:var(--dim); min-height:48px; }
+  nav button[aria-current=page] { color:var(--text); box-shadow:inset 0 2px var(--accent); }
+  button,.btn { font:inherit; font-weight:600; min-height:44px; padding:8px 16px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#04121f; }
+  button:disabled { opacity:.5; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #cam { position:absolute; inset:0; background:#000; }
+  #video,#overlay { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #overlay { pointer-events:none; }
+  #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; background:var(--bg); }
+  #start p { margin:0; max-width:36ch; color:var(--dim); }
+  #start .primary { font-size:20px; min-height:64px; padding:0 40px; }
+  #hud { position:absolute; left:10px; right:10px; bottom:10px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  #hud span { background:rgba(0,0,0,.65); padding:6px 10px; border-radius:8px; font-variant-numeric:tabular-nums; font-size:14px; }
+  .page { position:absolute; inset:0; overflow:auto; padding:16px; -webkit-overflow-scrolling:touch; }
+  .page > * { max-width:620px; margin-left:auto; margin-right:auto; }
+  h2 { font-size:20px; margin:8px 0 12px; } h3 { font-size:16px; margin:28px auto 8px; }
+  label { display:block; margin-bottom:12px; }
+  label > small, .dim { color:var(--dim); font-size:14px; }
+  input[type=text],textarea,select { width:100%; font:inherit; font-size:16px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px; }
+  input[type=range] { width:100%; }
+  .check { display:flex; gap:12px; align-items:center; min-height:44px; margin:0; }
+  .check input { width:22px; height:22px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  ul { list-style:none; padding:0; margin-top:16px; }
+  li { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:8px 0; }
+  li div { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .plate { font-weight:700; letter-spacing:.04em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #alert { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:var(--alert); color:#fff; text-align:center; padding:20px; border:0; border-radius:0; width:100%; }
+  #alert.possible { background:var(--warn); color:#1c1200; }
+  #alert .plate { font-size:min(17vw,30vh); line-height:1.05; }
+  #alert .note { font-size:24px; } #alert .kind { font-size:20px; font-weight:600; }
+  #msg { white-space:pre-line; min-height:1.4em; }
+  #photo { width:100%; border-radius:10px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div id="hud" hidden><span id="stats">A iniciar…</span><button id="stop">Parar</button></div>
+    <div id="start">
+      <button class="primary" id="go">Iniciar</button>
+      <p id="status">Põe o telemóvel na horizontal, com a câmara traseira virada para a estrada. Inicia antes de arrancar.</p>
+      <p id="count"></p>
+    </div>
+  </section>
+
+  <section class="page" id="list" hidden>
+    <h2>Lista de matrículas</h2>
+    <form id="add">
+      <label>Matrícula<input type="text" id="plate" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AA-00-AA" required></label>
+      <label>Nota (opcional)<input type="text" id="note" autocomplete="off"></label>
+      <button class="primary">Adicionar</button>
+    </form>
+    <p id="msg" class="dim" role="status"></p>
+    <ul id="items"></ul>
+    <details><summary>Adicionar várias de uma vez</summary>
+      <p class="dim">Uma por linha. Podes colar diretamente do Excel, com a nota na segunda coluna.</p>
+      <label><textarea id="bulk" rows="6" aria-label="Matrículas, uma por linha"></textarea></label>
+      <div class="row"><button id="bulkAdd">Adicionar todas</button>
+      <button id="csvBtn">Abrir ficheiro CSV</button><button id="exportList">Exportar lista</button></div>
+      <input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain" hidden>
+    </details>
+    <h3>Alertas</h3>
+    <p class="dim">Só ficam registadas matrículas da tua lista, e só neste telemóvel.</p>
+    <ul id="history"></ul>
+    <div class="row"><button id="exportHist">Exportar alertas</button><button id="clearHist">Apagar alertas</button></div>
+  </section>
+
+  <section class="page" id="settings" hidden>
+    <h2>Definições</h2>
+    <label>Modo de leitura
+      <select id="mode"><option value="far">Alcance (lê mais longe, mais lento)</option><option value="fast">Rapidez (lê mais perto, mais rápido)</option></select></label>
+    <label>Resolução da câmara
+      <select id="res"><option value="1080">1080p</option><option value="2160">4K, se o telemóvel aguentar</option></select></label>
+    <label>Câmara<select id="camera"><option value="">Traseira (automática)</option></select></label>
+    <label id="zoomBox" hidden>Zoom <output id="zoomOut"></output><input type="range" id="zoom"></label>
+    <label>Repetir o alerta da mesma matrícula após
+      <select id="cooldown"><option value="10">10 segundos</option><option value="30">30 segundos</option><option value="120">2 minutos</option></select></label>
+    <label class="check"><input type="checkbox" id="immediate">Alertar logo à primeira leitura exata</label>
+    <label class="check"><input type="checkbox" id="speak">Dizer a matrícula em voz alta</label>
+    <h3>Testar</h3>
+    <div class="row"><button id="testSound">Testar alerta</button><button id="photoBtn">Testar com uma foto</button></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <p id="photoOut" class="dim" role="status"></p>
+    <canvas id="photo" hidden></canvas>
+    <h3>Privacidade</h3>
+    <p class="dim">O vídeo é analisado neste telemóvel e nunca é gravado nem enviado. As matrículas fora da lista são descartadas de imediato.</p>
+  </section>
+</main>
+<nav>
+  <button data-page="cam" aria-current="page">Câmara</button>
+  <button data-page="list">Lista</button>
+  <button data-page="settings">Definições</button>
+</nav>
+<button id="alert" hidden aria-live="assertive"><span class="kind"></span><span class="plate"></span><span class="note"></span></button>
+<script type="module" src="app.js"></script>
+</body>
+</html>
