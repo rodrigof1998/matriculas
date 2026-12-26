@@ -1,6 +1,6 @@
 // Offline + cabeçalhos de isolamento. O GitHub Pages não deixa definir cabeçalhos,
 // e sem COOP/COEP o motor de IA só pode usar um núcleo do processador.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const APP = `app-${VERSION}`, HEAVY = 'heavy-v1';
 const SHELL = ['./', 'index.html', 'app.js', 'match.js', 'worker.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 
@@ -24,7 +24,7 @@ function isolate(res) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
-async function handle(req) {
+async function handle(req, e) {
   const heavy = /\/(models|vendor)\//.test(new URL(req.url).pathname);
   const cache = await caches.open(heavy ? HEAVY : APP);
   if (heavy) {
@@ -33,7 +33,7 @@ async function handle(req) {
   }
   try {
     const res = await fetch(req);
-    if (res.status === 200) await cache.put(req, res.clone());
+    if (res.status === 200) e.waitUntil(cache.put(req, res.clone()).catch(() => {}));
     return isolate(res);
   } catch (err) {
     const hit = await cache.match(req, { ignoreSearch: true });
@@ -43,5 +43,5 @@ async function handle(req) {
 }
 
 self.addEventListener('fetch', e => {
-  if (e.request.method === 'GET' && new URL(e.request.url).origin === location.origin) e.respondWith(handle(e.request));
+  if (e.request.method === 'GET' && new URL(e.request.url).origin === location.origin) e.respondWith(handle(e.request, e));
 });

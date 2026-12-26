@@ -162,10 +162,40 @@ function boot(threads) {
     worker.postMessage({ type: 'init', threads, detSize: detSize() });
   });
 }
-async function getEngine() {
+// Descarrega tudo antes de arrancar o motor: assim há progresso, e o limite de
+// tempo do arranque não depende da rede. Cada ficheiro completo fica guardado, por
+// isso uma nova tentativa continua do ficheiro em que a rede falhou.
+async function preload(size, onProgress) {
+  const files = [ // [endereço, MB]
+    ['vendor/ort.wasm.bundle.min.mjs', 0.05], ['vendor/ort-wasm-simd-threaded.mjs', 0.02],
+    ['vendor/ort-wasm-simd-threaded.wasm.gz', 2.75], ['models/cct_s_v2_global.onnx', 5.02],
+    [`models/yolo-v9-t-${size}-license-plates-end2end.onnx`, 7.44],
+  ];
+  const total = files.reduce((s, f) => s + f[1], 0);
+  let before = 0;
+  for (const [url, mb] of files) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      for (let got = 0; ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length / 1048576;
+        onProgress(Math.min(99, Math.round((before + Math.min(got, mb)) / total * 100)));
+      }
+    } catch (e) {
+      console.error(url, e);
+      throw new Error('o download falhou. Verifica a internet e tenta outra vez.');
+    }
+    before += mb;
+  }
+}
+async function getEngine(onProgress = () => {}) {
   await swReady;
   const key = detSize();
   if (engine?.key === key) return engine;
+  await preload(key, onProgress);
   engine?.worker.terminate();
   engine = null;
   const cores = crossOriginIsolated ? Math.min(4, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2))) : 1;
@@ -239,7 +269,7 @@ async function start() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('este browser não dá acesso à câmara (é preciso HTTPS).');
     await openCamera();
-    await getEngine();
+    await getEngine(p => { $('status').textContent = `A preparar os modelos: ${p}%`; });
     await keepAwake();
     running = true;
     tracker = new Tracker({ immediate: cfg.immediate, cooldownMs: cfg.cooldown * 1000 });
@@ -357,7 +387,7 @@ $('file').onchange = async e => {
     c.width = bmp.width * k; c.height = bmp.height * k; c.hidden = false;
     const ctx = c.getContext('2d');
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
-    const res = await analyse(await getEngine(), bmp, true);
+    const res = await analyse(await getEngine(p => { $('photoOut').textContent = `A preparar os modelos: ${p}%`; }), bmp, true);
     const targets = plates.map(p => p.plate);
     for (const r of res.reads) r.match = findMatch(r.text, r.probs, targets);
     paint(ctx, res.reads, k, 0, 0);
