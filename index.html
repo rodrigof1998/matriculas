@@ -73,20 +73,21 @@
     <h2>Lista de matrículas</h2>
     <form id="add">
       <label>Matrícula<input type="text" id="plate" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="AA-00-AA" required></label>
+      <label class="check"><input type="checkbox" id="partial">É só uma parte (avisa em todas as que tenham, por exemplo, GNR)</label>
       <label>Nota (opcional)<input type="text" id="note" autocomplete="off"></label>
       <button class="primary">Adicionar</button>
     </form>
     <p id="msg" class="dim" role="status"></p>
     <ul id="items"></ul>
     <details><summary>Adicionar várias de uma vez</summary>
-      <p class="dim">Uma por linha. Podes colar diretamente do Excel, com a nota na segunda coluna.</p>
+      <p class="dim">Uma por linha. Podes colar diretamente do Excel, com a nota na segunda coluna. Para uma parte da matrícula, põe * no fim: GNR*</p>
       <label><textarea id="bulk" rows="6" aria-label="Matrículas, uma por linha"></textarea></label>
       <div class="row"><button id="bulkAdd">Adicionar todas</button>
       <button id="csvBtn">Abrir ficheiro CSV</button><button id="exportList">Exportar lista</button></div>
       <input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain" hidden>
     </details>
     <h3>Alertas</h3>
-    <p class="dim">Só ficam registadas matrículas da tua lista, e só neste telemóvel.</p>
+    <p class="dim">Só fica registado o que está na tua lista, e só neste telemóvel.</p>
     <ul id="history"></ul>
     <div class="row"><button id="exportHist">Exportar alertas</button><button id="clearHist">Apagar alertas</button></div>
   </section>

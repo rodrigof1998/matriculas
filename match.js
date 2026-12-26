@@ -39,16 +39,61 @@ function compare(text, probs, target) {
 
 const RANK = { exact: 0, cross: 1, near: 2 };
 
+// Desfaz trocas letra/número quando a leitura só assim é uma matrícula portuguesa
+// (1GNR00 é 16-NR-00 mal lida, não uma matrícula com "GNR").
+const MASKS = ['LLDDDD', 'DDDDLL', 'DDLLDD', 'LLDDLL'];
+function repair(text) {
+  if (text.length !== 6 || isValidPT(text)) return text;
+  let best = text, fewest = 3;
+  for (const mask of MASKS) {
+    let out = '', swaps = 0;
+    for (let i = 0; i < 6; i++) {
+      const c = text[i];
+      if (isDigit(c) === (mask[i] === 'D')) { out += c; continue; }
+      const fix = isDigit(c) ? CROSS[c]?.[0] : Object.keys(CROSS).find(d => CROSS[d].includes(c));
+      if (!fix) { swaps = 9; break; }
+      out += fix; swaps++;
+    }
+    if (swaps < fewest) { fewest = swaps; best = out; }
+  }
+  return best;
+}
+
+// Entradas parciais ("GNR"): um texto tão curto só conta se for lido tal e qual.
+function findPartial(text, probs, parts) {
+  const fixed = repair(text);
+  let best = null;
+  for (const plate of parts) {
+    for (let o = fixed.indexOf(plate); o >= 0; o = fixed.indexOf(plate, o + 1)) {
+      const p = probs.slice(o, o + plate.length);
+      const conf = p.reduce((a, b) => a + b, 0) / p.length;
+      if (Math.min(...p) < 0.5) continue;
+      if (!best || plate.length > best.plate.length || (plate.length === best.plate.length && conf > best.conf))
+        best = { level: 'exact', conf, plate, partial: true, read: fixed };
+    }
+  }
+  return best;
+}
+
+// Na lista, o que não é uma matrícula portuguesa completa é uma entrada parcial.
+export const isPartial = plate => !isValidPT(plate);
+
+export function findMatch(text, probs, list) {
+  const full = findFull(text, probs, list.filter(isValidPT));
+  if (full && full.level !== 'near') return full;
+  return findPartial(text, probs, list.filter(isPartial)) || full;
+}
+
 // Procura a melhor correspondência na lista. A leitura pode trazer caracteres a
 // mais (o "P" da faixa azul, o ano/mês da faixa amarela), daí a janela deslizante.
-export function findMatch(text, probs, targets) {
+function findFull(text, probs, targets) {
   let best = null;
   for (const plate of targets) {
     for (let o = 0; o + plate.length <= text.length; o++) {
       const m = compare(text.slice(o, o + plate.length), probs.slice(o, o + plate.length), plate);
       if (!m) continue;
       if (!best || RANK[m.level] < RANK[best.level] ||
-          (m.level === best.level && m.conf > best.conf)) best = { ...m, plate };
+          (m.level === best.level && m.conf > best.conf)) best = { ...m, plate, read: plate };
     }
   }
   return best;

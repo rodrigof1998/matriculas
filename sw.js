@@ -1,11 +1,11 @@
 // Offline + cabeçalhos de isolamento. O GitHub Pages não deixa definir cabeçalhos,
 // e sem COOP/COEP o motor de IA só pode usar um núcleo do processador.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const APP = `app-${VERSION}`, HEAVY = 'heavy-v1';
 const SHELL = ['./', 'index.html', 'app.js', 'match.js', 'worker.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -32,7 +32,8 @@ async function handle(req, e) {
     if (hit) return isolate(hit);
   }
   try {
-    const res = await fetch(req);
+    // A app é sempre confirmada no servidor, para nunca misturar ficheiros de versões diferentes.
+    const res = await (heavy ? fetch(req) : fetch(req, { cache: 'no-cache' }));
     if (res.status === 200) e.waitUntil(cache.put(req, res.clone()).catch(() => {}));
     return isolate(res);
   } catch (err) {

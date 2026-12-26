@@ -1,4 +1,6 @@
-import { normalize, isValidPT, pretty, findMatch, Tracker } from './match.js';
+import { normalize, isValidPT, isPartial, pretty, findMatch, Tracker } from './match.js';
+
+const label = plate => (isPartial(plate) ? `Contém ${plate}` : pretty(plate));
 
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -34,9 +36,10 @@ function addPlates(rows) {
   let added = 0, repeated = 0;
   const bad = [];
   for (const [raw, note = ''] of rows) {
+    const partial = raw.trim().endsWith('*'); // "GNR*" = qualquer matrícula com GNR
     const plate = normalize(raw);
     if (!plate) continue;
-    if (!isValidPT(plate)) bad.push(raw.trim());
+    if (!isValidPT(plate) && !(partial && plate.length >= 2 && plate.length <= 9)) bad.push(raw.trim());
     else if (plates.some(p => p.plate === plate)) repeated++;
     else { plates.push({ plate, note: note.trim() }); added++; }
   }
@@ -45,7 +48,7 @@ function addPlates(rows) {
   $('msg').textContent = [
     added && `${added} adicionada${added > 1 ? 's' : ''}.`,
     repeated && `${repeated} já na lista.`,
-    bad.length && `Formato não reconhecido: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''}`,
+    bad.length && `Formato não reconhecido: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''}\nSe é só parte da matrícula, marca a opção "É só uma parte" ou escreve * no fim (GNR*). Mínimo de 2 caracteres.`,
   ].filter(Boolean).join('\n');
   return added;
 }
@@ -55,7 +58,7 @@ const parseRows = text => text.split(/\r?\n/).filter(l => l.trim())
 
 function row(plate, detail, onRemove) {
   const li = document.createElement('li'), div = document.createElement('div'), p = document.createElement('span');
-  p.className = 'plate'; p.textContent = pretty(plate);
+  p.className = 'plate'; p.textContent = label(plate);
   const d = document.createElement('div'); d.className = 'dim'; d.textContent = detail;
   div.append(p, d); li.append(div);
   if (onRemove) {
@@ -68,19 +71,20 @@ function row(plate, detail, onRemove) {
 function render() {
   $('items').replaceChildren(...plates.map(p => row(p.plate, p.note, () => {
     plates = plates.filter(x => x !== p); save('plates', plates); render();
-    $('msg').textContent = `${pretty(p.plate)} removida.`;
+    $('msg').textContent = `${label(p.plate)}: removida.`;
   })));
   $('history').replaceChildren(...history.slice(-50).reverse().map(h =>
     row(h.plate, `${new Date(h.at).toLocaleString('pt-PT')}${h.kind === 'possible' ? ' · possível' : ''}`)));
   $('exportHist').disabled = $('clearHist').disabled = !history.length;
   $('exportList').disabled = !plates.length;
   $('count').textContent = plates.length
-    ? `${plates.length} matrícula${plates.length > 1 ? 's' : ''} na lista.`
+    ? `${plates.length} ${plates.length > 1 ? 'entradas' : 'entrada'} na lista.`
     : 'A lista está vazia. Adiciona matrículas no separador Lista.';
 }
 $('add').onsubmit = e => {
   e.preventDefault();
-  if (addPlates([[$('plate').value, $('note').value]])) { $('plate').value = $('note').value = ''; $('plate').focus(); }
+  const text = $('plate').value + ($('partial').checked ? '*' : '');
+  if (addPlates([[text, $('note').value]])) { $('plate').value = $('note').value = ''; $('partial').checked = false; $('plate').focus(); }
 };
 $('bulkAdd').onclick = () => { if (addPlates(parseRows($('bulk').value))) $('bulk').value = ''; };
 $('csvBtn').onclick = () => $('csv').click();
@@ -94,9 +98,9 @@ function download(name, rows) {
   a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-$('exportList').onclick = () => download('matriculas.csv', [['Matrícula', 'Nota'], ...plates.map(p => [pretty(p.plate), p.note])]);
+$('exportList').onclick = () => download('matriculas.csv', [['Matrícula', 'Nota'], ...plates.map(p => [isPartial(p.plate) ? p.plate + '*' : pretty(p.plate), p.note])]);
 $('exportHist').onclick = () => download('alertas.csv', [['Matrícula', 'Data', 'Tipo'],
-  ...history.map(h => [pretty(h.plate), new Date(h.at).toLocaleString('pt-PT'), h.kind === 'possible' ? 'possível' : 'certo'])]);
+  ...history.map(h => [label(h.plate), new Date(h.at).toLocaleString('pt-PT'), h.kind === 'possible' ? 'possível' : 'certo'])]);
 $('clearHist').onclick = () => { if (confirm('Apagar o registo de alertas?')) { history = []; save('history', history); render(); } };
 
 // ---------- Som e alerta ----------
@@ -122,11 +126,13 @@ function beep(kind) {
   });
 }
 let alertTimer;
-function showAlert(plate, kind, note) {
+function showAlert(plate, kind, note, read = plate) {
   const el = $('alert');
   el.className = kind;
-  el.querySelector('.kind').textContent = kind === 'sure' ? 'Matrícula da lista' : 'Possível matrícula da lista';
-  el.querySelector('.plate').textContent = pretty(plate);
+  el.querySelector('.kind').textContent = isPartial(plate) ? label(plate) : kind === 'sure' ? 'Matrícula da lista' : 'Possível matrícula da lista';
+  const big = el.querySelector('.plate');
+  big.textContent = pretty(read);
+  big.style.fontSize = `min(${Math.min(17, 136 / big.textContent.length)}vw, 30vh)`;
   el.querySelector('.note').textContent = note || '';
   el.hidden = false;
   clearTimeout(alertTimer);
@@ -322,7 +328,7 @@ function handleReads(reads) {
     const kind = r.match && tracker.add(r.match, now);
     if (!kind) continue;
     const { plate } = r.match;
-    showAlert(plate, kind, plates.find(p => p.plate === plate)?.note);
+    showAlert(plate, kind, plates.find(p => p.plate === plate)?.note, r.match.read);
     history.push({ plate, kind, at: Date.now() });
     history = history.slice(-500);
     save('history', history);
@@ -392,10 +398,10 @@ $('file').onchange = async e => {
     for (const r of res.reads) r.match = findMatch(r.text, r.probs, targets);
     paint(ctx, res.reads, k, 0, 0);
     $('photoOut').textContent = res.reads.length
-      ? `Lido: ${[...new Set(res.reads.map(r => r.text + (r.match ? ` (na lista: ${pretty(r.match.plate)})` : '')))].join(', ')} · ${Math.round(res.ms)} ms`
+      ? `Lido: ${[...new Set(res.reads.map(r => r.text + (r.match ? ` (na lista: ${label(r.match.plate)})` : '')))].join(', ')} · ${Math.round(res.ms)} ms`
       : 'Não encontrei nenhuma matrícula nesta foto.';
     const hit = res.reads.find(r => r.match)?.match;
-    if (hit) showAlert(hit.plate, hit.level === 'near' ? 'possible' : 'sure', plates.find(p => p.plate === hit.plate)?.note);
+    if (hit) showAlert(hit.plate, hit.level === 'near' ? 'possible' : 'sure', plates.find(p => p.plate === hit.plate)?.note, hit.read);
   } catch (err) {
     console.error(err);
     $('photoOut').textContent = `Não consegui analisar a foto: ${err.message}`;
