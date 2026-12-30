@@ -11,6 +11,8 @@ PWA que lê matrículas portuguesas com a câmara do telemóvel e avisa quando u
 
 À esquerda da câmara aparecem as matrículas que a app vai lendo (a vermelho, as que estão na tua lista). Não ficam guardadas: desaparecem ao fechar a app.
 
+O botão **Ecrã escuro** deixa o ecrã todo preto sem parar a leitura. O alerta aparece na mesma, e um toque volta a mostrar a câmara.
+
 Mantém a app aberta: o iOS desliga a câmara quando a app sai do ecrã. Não mexas no telemóvel a conduzir.
 
 ## Ficheiros

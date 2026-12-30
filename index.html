@@ -37,7 +37,7 @@
   #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; background:var(--bg); }
   #start p { margin:0; max-width:36ch; color:var(--dim); }
   #start .primary { font-size:20px; min-height:64px; padding:0 40px; }
-  #hud { position:absolute; left:10px; right:10px; bottom:10px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  #hud { position:absolute; left:10px; right:10px; bottom:10px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
   #hud span { background:rgba(0,0,0,.65); padding:6px 10px; border-radius:8px; font-variant-numeric:tabular-nums; font-size:14px; }
   .page { position:absolute; inset:0; overflow:auto; padding:16px; -webkit-overflow-scrolling:touch; }
   .page > * { max-width:620px; margin-left:auto; margin-right:auto; }
@@ -53,6 +53,9 @@
   li { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:8px 0; }
   li div { flex:1; min-width:0; overflow-wrap:anywhere; }
   .plate { font-weight:700; letter-spacing:.04em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #dark { position:fixed; inset:0; z-index:5; width:100%; border:0; border-radius:0; background:#000; color:var(--dim); font-weight:400; text-align:center; padding:20px; outline:none; }
+  #dark span { max-width:30ch; animation:fade 1s 4s forwards; }
+  @keyframes fade { to { opacity:0; } }
   #alert { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:var(--alert); color:#fff; text-align:center; padding:20px; border:0; border-radius:0; width:100%; }
   #alert.possible { background:var(--warn); color:#1c1200; }
   #alert .plate { font-size:min(17vw,30vh); line-height:1.05; }
@@ -68,7 +71,7 @@
     <div id="view">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay"></canvas>
-    <div id="hud" hidden><span id="stats">A iniciar…</span><button id="stop">Parar</button></div>
+    <div id="hud" hidden><span id="stats">A iniciar…</span><div class="row"><button id="darkBtn">Ecrã escuro</button><button id="stop">Parar</button></div></div>
     <div id="start">
       <button class="primary" id="go">Iniciar</button>
       <p id="status">Põe o telemóvel na horizontal, com a câmara traseira virada para a estrada. Inicia antes de arrancar.</p>
@@ -126,6 +129,7 @@
   <button data-page="list">Lista</button>
   <button data-page="settings">Definições</button>
 </nav>
+<button id="dark" hidden><span>A leitura continua com o ecrã preto. Toca para voltar. Não carregues no botão lateral: com o telemóvel bloqueado, a app deixa de ler.</span></button>
 <button id="alert" hidden aria-live="assertive"><span class="kind"></span><span class="plate"></span><span class="note"></span></button>
 <script type="module" src="app.js"></script>
 </body>

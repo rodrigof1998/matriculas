@@ -1,6 +1,6 @@
 // Offline + cabeçalhos de isolamento. O GitHub Pages não deixa definir cabeçalhos,
 // e sem COOP/COEP o motor de IA só pode usar um núcleo do processador.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const APP = `app-${VERSION}`, HEAVY = 'heavy-v1';
 const SHELL = ['./', 'index.html', 'app.js', 'match.js', 'worker.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 

@@ -294,11 +294,15 @@ function stop() {
   stream?.getTracks().forEach(t => t.stop());
   stream = null; video.srcObject = null;
   wakeLock?.release(); wakeLock = null;
-  $('start').hidden = false; $('hud').hidden = true; $('reads').hidden = !rows.size;
+  $('start').hidden = false; $('hud').hidden = $('dark').hidden = true; $('reads').hidden = !rows.size;
   $('status').textContent = 'Parado.';
 }
 $('go').onclick = start;
 $('stop').onclick = stop;
+// Ecrã preto por cima da câmara (o iOS desliga-a se o telemóvel for bloqueado). O
+// alerta aparece por cima, e se a leitura parar o ecrã volta ao normal.
+$('darkBtn').onclick = () => { $('dark').hidden = false; };
+$('dark').onclick = () => { $('dark').hidden = true; scrollReads(); };
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function loop(mine) {
@@ -312,7 +316,7 @@ async function loop(mine) {
       failures = 0;
       avg = avg ? avg * 0.9 + res.ms * 0.1 : res.ms;
       handleReads(res.reads);
-      draw(res);
+      if ($('dark').hidden) draw(res);
       $('stats').textContent = `${(1000 / avg).toFixed(1)} análises/s · ${res.width}×${res.height}`;
     } catch (err) {
       console.error(err);
